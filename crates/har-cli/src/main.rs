@@ -11,6 +11,9 @@
 //! `--config`.
 
 #![forbid(unsafe_code)]
+#[cfg(unix)]
+mod live;
+
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 use har_config::{load_config, RouterConfig, RoutingRuleConfig, TargetConfig};
@@ -18,6 +21,7 @@ use har_core::{AutomationEvent, EventSource, RoutingStrategy, TargetStatus};
 use har_router::Router;
 use std::path::{Path, PathBuf};
 use tracing::{info, Level};
+use tracing_subscriber::fmt::writer::BoxMakeWriter;
 use tracing_subscriber::FmtSubscriber;
 
 #[derive(Parser)]
@@ -71,6 +75,11 @@ enum Commands {
         #[arg(long)]
         tag: Vec<String>,
     },
+
+    /// Watch a directory and deliver each finished file to an allowed target
+    /// (real dispatch; needs --config with a "live" section)
+    #[cfg(unix)]
+    Watch,
 
     /// Show router status
     Status,
@@ -134,9 +143,21 @@ fn main() -> Result<()> {
         Level::INFO
     };
 
+    // `watch` reserves stdout for its one-line JSON outcomes.
+    #[cfg(unix)]
+    let logs_to_stderr = matches!(cli.command, Commands::Watch);
+    #[cfg(not(unix))]
+    let logs_to_stderr = false;
+    let log_writer = if logs_to_stderr {
+        BoxMakeWriter::new(std::io::stderr)
+    } else {
+        BoxMakeWriter::new(std::io::stdout)
+    };
+
     FmtSubscriber::builder()
         .with_max_level(level)
         .with_target(false)
+        .with_writer(log_writer)
         .compact()
         .init();
 
@@ -211,6 +232,15 @@ fn main() -> Result<()> {
             let router = build_router(&config)?;
             route_test_event(&router, &category, target, tag);
         }
+        #[cfg(unix)]
+        Commands::Watch => {
+            let path = cli
+                .config
+                .as_deref()
+                .context("watch dispatches for real, so it needs --config <path>")?;
+            let config = load_config(path).map_err(|e| anyhow::anyhow!("{e}"))?;
+            tokio::runtime::Runtime::new()?.block_on(live::watch(&config))?;
+        }
         Commands::Status => {
             let config = load_or_demo(cli.config.as_deref())?;
             let router = build_router(&config)?;
@@ -245,6 +275,7 @@ fn load_or_new(path: &Path) -> Result<RouterConfig> {
             rules: Vec::new(),
             default_strategy: "capability_match".to_string(),
             health_check_interval_ms: 30_000,
+            live: None,
         })
     }
 }
@@ -292,6 +323,7 @@ fn demo_config() -> RouterConfig {
         }],
         default_strategy: "capability_match".to_string(),
         health_check_interval_ms: 30_000,
+        live: None,
     }
 }
 
@@ -562,6 +594,7 @@ mod tests {
             rules: Vec::new(),
             default_strategy: "capability_match".to_string(),
             health_check_interval_ms: 1_000,
+            live: None,
         }
     }
 

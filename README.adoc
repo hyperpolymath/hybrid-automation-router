@@ -65,8 +65,10 @@ ____
 ....
 
 Routing and dispatch *library primitives* are implemented. An optional
-NATS transport publishes shared-ABI envelopes; an independent real target
-consumer and its resulting effects have not been verified end-to-end.
+NATS transport publishes shared-ABI envelopes; an independent
+RPA Elysium consumer and its effects have not been verified end-to-end.
+One live route is tested through the real binary on Linux: `+har watch+`
+sends a file event to an allowed target on a local Unix socket.
 The Idris2/Zig integration and Gleam backend remain incomplete — see
 _Status_ below.
 
@@ -141,7 +143,29 @@ har route filesystem
 
 # Route with a target hint
 har route web --target web-auto
+
+# Real dispatch: deliver each finished file in a directory to an allowed
+# local target (needs a "live" section, see below)
+har --config har.json watch
 ----
+
+=== Live route (`+har watch+`)
+
+`+examples/watch.json+` is a complete configuration. For each file closed
+after writing, or renamed into the directory, HAR sends one
+`+RoutedEnvelope+` to the target socket and expects one `+RoutedReceipt+`
+(`+crates/har-abi+`). It prints one JSON line per file: `+delivered+`,
+`+dead_lettered+`, `+refused+` or `+no_route+`.
+
+* Only targets in `+allowed_targets+` can be reached. No network port is opened.
+* Delivery is at least once: a lost receipt causes a retry with the same
+`+event_id+`, so targets must deduplicate. `+delivered+` means the target
+acknowledged the event, not that its effect was checked.
+* Files already present at start, or written while HAR is stopped, are not sent.
+* Dead letters hold the event id, target, reason and attempts, not the event
+itself, so they cannot be replayed yet.
+* Tested on Linux only. Webhook, queue and cron sources, and HTTP targets, are
+not implemented.
 
 == Crate Structure
 
@@ -202,7 +226,8 @@ from the event id)
 * *Phase 0 (foundation):* Repository scaffold established; green CI
 baseline is blocked by current workflow failures.
 * *Phase 1 (core framework):* Routing, dispatch, health and metrics
-libraries exist; no production end-to-end target integration is verified.
+libraries exist. File event to local Unix-socket target is tested end to
+end; no production target integration is verified.
 * *Phase 2A (declarative/imperative core):* Resource graph and metadata
 codec started, but complete lowering/apply/observe/lifting is pending.
 * *Phase 2B (external tool federation):* Planned, not demonstrated.

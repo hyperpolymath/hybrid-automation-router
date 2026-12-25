@@ -37,6 +37,53 @@ pub struct RouterConfig {
     /// Interval in milliseconds between target health checks
     #[serde(default = "default_health_check_interval")]
     pub health_check_interval_ms: u64,
+
+    /// Live operation (`har watch`). Absent means this config is dry-run only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<LiveConfig>,
+}
+
+/// Settings for `har watch`: what to watch and which targets it may reach.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveConfig {
+    /// Existing directory to watch (not recursive).
+    pub watch_dir: std::path::PathBuf,
+    /// Event category given to every file event.
+    #[serde(default = "default_live_category")]
+    pub category: String,
+    /// Tags given to every file event.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Targets that file events may reach. Every other target is refused.
+    pub allowed_targets: Vec<String>,
+    /// JSONL file for undelivered events; must be outside `watch_dir`.
+    pub dead_letter_path: std::path::PathBuf,
+    /// Delivery attempts per event (at least 1).
+    #[serde(default = "default_live_attempts")]
+    pub max_attempts: u32,
+    /// Base delay between attempts, doubled each time.
+    #[serde(default = "default_live_delay")]
+    pub base_delay_ms: u64,
+    /// Time limit for one attempt.
+    #[serde(default = "default_live_timeout")]
+    pub timeout_ms: u64,
+}
+
+fn default_live_category() -> String {
+    "filesystem".to_string()
+}
+
+fn default_live_attempts() -> u32 {
+    3
+}
+
+fn default_live_delay() -> u64 {
+    500
+}
+
+fn default_live_timeout() -> u64 {
+    5_000
 }
 
 /// Configuration for a single automation target

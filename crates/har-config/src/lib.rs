@@ -17,6 +17,6 @@ pub mod loader;
 pub mod rules;
 pub mod targets;
 
-pub use loader::{load_config, RouterConfig, TargetConfig};
+pub use loader::{load_config, LiveConfig, RouterConfig, TargetConfig};
 pub use rules::RoutingRuleConfig;
 pub use targets::build_targets;
