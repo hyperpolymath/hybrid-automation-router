@@ -1,0 +1,17 @@
+{
+  "name": "watch-example",
+  "targets": [
+    {
+      "id": "worker",
+      "name": "Local worker",
+      "endpoint": "/run/har/worker.sock",
+      "protocol": "unix_socket",
+      "capabilities": ["filesystem"]
+    }
+  ],
+  "live": {
+    "watch_dir": "/var/lib/har/inbox",
+    "allowed_targets": ["worker"],
+    "dead_letter_path": "/var/lib/har/dead-letters.jsonl"
+  }
+}

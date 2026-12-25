@@ -34,6 +34,10 @@
 #[cfg(feature = "nats")]
 pub mod nats;
 
+/// Unix-domain-socket transport for local targets.
+#[cfg(unix)]
+pub mod unix_socket;
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use har_core::{
