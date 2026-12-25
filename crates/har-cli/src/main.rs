@@ -386,8 +386,12 @@ fn build_router(config: &RouterConfig) -> Result<Router> {
     let mut router = Router::new().with_strategy(strategy);
 
     for mut target in har_config::build_targets(&config.targets) {
-        // Config-loaded targets start healthy; live health checks adjust later.
-        target.status = TargetStatus::Healthy;
+        // Enabled targets start routable: no health probe is wired in, so an
+        // absent target shows up as a failed delivery. A disabled target must
+        // stay disabled, or `enabled: false` would have no effect on routing.
+        if target.status != TargetStatus::Disabled {
+            target.status = TargetStatus::Healthy;
+        }
         router.register_target(target);
     }
 
@@ -641,6 +645,16 @@ mod tests {
         // Capability match still works for the demo target.
         let event = AutomationEvent::new(EventSource::Manual { user: None }, "filesystem");
         assert_eq!(router.route(&event).unwrap().target_id, "rpa-elysium");
+    }
+
+    #[test]
+    fn disabled_target_is_never_routed_to() {
+        let mut config = demo_config();
+        config.targets[0].enabled = false;
+        let router = build_router(&config).unwrap();
+        let event = AutomationEvent::new(EventSource::Manual { user: None }, "filesystem")
+            .with_tag("backup");
+        assert!(router.route(&event).is_err());
     }
 
     #[test]
