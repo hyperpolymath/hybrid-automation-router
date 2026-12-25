@@ -11,9 +11,9 @@ use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{channel, Receiver};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 const WAIT: Duration = Duration::from_secs(20);
@@ -26,8 +26,12 @@ struct Har {
 
 impl Drop for Har {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        // SIGINT is how `har watch` is stopped. Exiting normally also lets
+        // coverage instrumentation write its profile; SIGKILL is the fallback.
+        if self.interrupt().is_none() {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
     }
 }
 
@@ -67,6 +71,25 @@ impl Har {
         let har = Self { child, lines, dir };
         assert_eq!(har.next()["outcome"], "watching");
         har
+    }
+
+    /// Send SIGINT and wait for the exit status, if it exits in time.
+    fn interrupt(&mut self) -> Option<ExitStatus> {
+        if let Ok(Some(status)) = self.child.try_wait() {
+            return Some(status);
+        }
+        Command::new("kill")
+            .args(["-INT", &self.child.id().to_string()])
+            .status()
+            .ok()?;
+        let deadline = Instant::now() + WAIT;
+        while Instant::now() < deadline {
+            if let Ok(Some(status)) = self.child.try_wait() {
+                return Some(status);
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        None
     }
 
     fn next(&self) -> Value {
@@ -183,4 +206,11 @@ fn target_outside_the_allowlist_is_refused_and_not_sent() {
     assert_eq!(line["outcome"], "refused", "{line}");
     assert_eq!(line["target"], "worker");
     assert!(received.try_recv().is_err());
+}
+
+#[test]
+fn interrupt_stops_the_watcher_cleanly() {
+    let mut har = Har::start(TempDir::new().unwrap(), "email", &["worker"]);
+    let status = har.interrupt().expect("har exits after SIGINT");
+    assert!(status.success(), "{status}");
 }

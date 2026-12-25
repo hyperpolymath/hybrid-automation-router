@@ -22,6 +22,7 @@ use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::mpsc;
 use tracing::{error, warn};
 
@@ -122,11 +123,14 @@ pub async fn watch(config: &RouterConfig) -> Result<()> {
         let _ = tx.send(event);
     })?;
     watcher.watch(&dir, RecursiveMode::NonRecursive)?;
+    // Registered before "watching" is announced, and kept for the whole loop: a
+    // signal that arrives during a delivery must not be lost.
+    let mut interrupt = signal(SignalKind::interrupt())?;
     println!("{}", json!({"outcome": "watching", "path": dir}));
 
     loop {
         let notification = tokio::select! {
-            _ = tokio::signal::ctrl_c() => return Ok(()),
+            _ = interrupt.recv() => return Ok(()),
             received = rx.recv() => received.context("filesystem watcher stopped")??,
         };
         if notification.need_rescan() {
