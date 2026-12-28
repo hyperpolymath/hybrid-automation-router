@@ -23,7 +23,7 @@ jobs:
     # `timeout-minutes` is NOT permitted here and makes GitHub reject the whole
     # workflow (startup_failure on every push). The timeout belongs inside the
     # reusable workflow in metadatastician/standards, not on the caller.
-    uses: metadatastician/standards/.github/workflows/spark-theatre-gate.yml@84355587cb2a1f86e6882de83514a32db2646e7a
+    uses: metadatastician/standards/.github/workflows/spark-theatre-gate.yml@4fb583bb942612809c1db3b050d90b1aec7dff19
     with:
       paths: "."
       enforce_zero_contract: false

@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   rust-ci:
-    uses: metadatastician/standards/.github/workflows/rust-ci-reusable.yml@84355587cb2a1f86e6882de83514a32db2646e7a
+    uses: metadatastician/standards/.github/workflows/rust-ci-reusable.yml@4fb583bb942612809c1db3b050d90b1aec7dff19
     # NB: no timeout-minutes / runs-on / steps here — a reusable-calling job only
     # permits uses/with/secrets/needs/if/permissions. timeout-minutes made GitHub
     # reject the whole file (0s "Unexpected value 'timeout-minutes'" startup_failure),
