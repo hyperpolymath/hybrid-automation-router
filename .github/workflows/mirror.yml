@@ -15,9 +15,12 @@ permissions:
 
 jobs:
   mirror:
+    # Switched off on purpose: this job pushes the code to other hosting sites.
+    # To turn it on, remove the next line.
+    if: false
     # NOTE: a reusable-workflow caller job may only set uses/with/secrets/etc.
     # `timeout-minutes` is NOT permitted here and makes GitHub reject the whole
     # workflow (startup_failure on every push). The timeout belongs inside the
     # reusable workflow in metadatastician/standards, not on the caller.
-    uses: metadatastician/standards/.github/workflows/mirror-reusable.yml@84355587cb2a1f86e6882de83514a32db2646e7a
+    uses: metadatastician/standards/.github/workflows/mirror-reusable.yml@4fb583bb942612809c1db3b050d90b1aec7dff19
     secrets: inherit
